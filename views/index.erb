@@ -1,0 +1,389 @@
+<body>
+  <div class="container">
+    <header>
+      <h1>Gerador Lotofácil</h1>
+      <p class="subtitulo">Gere jogos sugeridos e veja o último resultado rapidamente.</p>
+    </header>
+
+    <section class="card">
+      <form id="form-jogos" class="form-jogos">
+        <label for="qtde">Quantos jogos deseja gerar?</label>
+        <div class="linha-input">
+          <input type="number" id="qtde" name="qtde" value="5" min="1" required>
+          <button type="submit">Gerar Jogos</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="grid-tabelas">
+      <div class="card">
+        <h2>Jogos sugeridos</h2>
+        <table id="tabela-jogos">
+          <thead>
+            <tr>
+              <th>Jogos</th>
+              <th>Dezenas</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <section class="card">
+        <h2>Acertos por jogo</h2>
+        <table id="tabela-acertos">
+          <thead>
+            <tr>
+              <th>Jogo</th>
+              <th>Dezenas</th>
+              <th>Acertos</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Frequência das dezenas nos jogos gerados</h2>
+        <table id="tabela-frequencia">
+          <thead>
+            <tr>
+              <th>Dezena</th>
+              <th>Frequência</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <div class="card">
+        <h2>Último concurso</h2>
+        <table id="tabela-ultimo">
+          <thead>
+            <tr>
+              <th>Concurso</th>
+              <th>Data</th>
+              <th>Dezenas</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let ultimoConcurso = null;
+
+    // Preenche o último concurso assim que a página carrega
+    window.addEventListener('DOMContentLoaded', () => {
+      fetch('/ultimo_resultado')
+        .then(res => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then(data => {
+          console.log('Último resultado:', data);
+          ultimoConcurso = data;
+
+          const tbodyUltimo = document.querySelector('#tabela-ultimo tbody');
+          tbodyUltimo.innerHTML = '';
+
+          const trUlt = document.createElement('tr');
+
+          const tdConc = document.createElement('td');
+          tdConc.textContent = data.numero;
+
+          const tdData = document.createElement('td');
+          tdData.textContent = data.data;
+
+          const tdDez = document.createElement('td');
+          tdDez.textContent = data.dezenas.join(' ');
+
+          trUlt.appendChild(tdConc);
+          trUlt.appendChild(tdData);
+          trUlt.appendChild(tdDez);
+          tbodyUltimo.appendChild(trUlt);
+        })
+        .catch(err => {
+          console.error('Erro ao carregar último resultado', err);
+        });
+    });
+
+    function contarAcertos(jogo, dezenasUltimo) {
+      const setUltimo = new Set(dezenasUltimo);
+      let acertos = 0;
+      jogo.forEach(n => {
+        const numStr = String(n).padStart(2, '0');
+        if (setUltimo.has(numStr)) acertos++;
+      });
+      return acertos;
+    }
+
+    function calcularFrequencia(jogos) {
+      const freq = {}; // { '01': 3, '02': 5, ... }
+
+      jogos.forEach(jogo => {
+        jogo.forEach(n => {
+          const numStr = String(n).padStart(2, '0');
+          freq[numStr] = (freq[numStr] || 0) + 1;
+        });
+      });
+
+      return freq;
+    }
+
+    function corPorFrequencia(valor, min, max) {
+      if (max === min) return 'hsl(0, 0%, 90%)'; // tudo igual, cinza claro
+      const perc = (valor - min) / (max - min);  // 0..1
+      const hue = 120 - 120 * perc;             // 120=verde, 0=vermelho
+      return `hsl(${hue}, 80%, 70%)`;
+    }
+
+    document.getElementById('form-jogos').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const qtde = document.getElementById('qtde').value;
+
+      fetch(`/gerar_jogos?qtde=${qtde}`)
+        .then(res => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then(data => {
+          console.log('Resposta da API:', data);
+
+          const tbodyJogos = document.querySelector('#tabela-jogos tbody');
+          const tbodyAcertos = document.querySelector('#tabela-acertos tbody');
+          const tbodyFreq = document.querySelector('#tabela-frequencia tbody');
+
+          tbodyJogos.innerHTML = '';
+          tbodyAcertos.innerHTML = '';
+          tbodyFreq.innerHTML = '';
+
+          if (!data.jogos || !Array.isArray(data.jogos)) {
+            alert('Formato de dados inesperado');
+            return;
+          }
+
+          if (!ultimoConcurso) {
+            alert('Último resultado ainda não foi carregado');
+            return;
+          }
+
+          // Jogos sugeridos + acertos por jogo
+          data.jogos.forEach((jogo, i) => {
+            // tabela "Jogos sugeridos"
+            const tr = document.createElement('tr');
+
+            const tdNum = document.createElement('td');
+            tdNum.textContent = i + 1;
+
+            const tdDezenas = document.createElement('td');
+            tdDezenas.textContent = jogo.join(' - ');
+
+            tr.appendChild(tdNum);
+            tr.appendChild(tdDezenas);
+            tbodyJogos.appendChild(tr);
+
+            // tabela "Acertos por jogo"
+            const trAcerto = document.createElement('tr');
+
+            const tdNumA = document.createElement('td');
+            tdNumA.textContent = i + 1;
+
+            const tdDezenasA = document.createElement('td');
+            tdDezenasA.textContent = jogo.join(' - ');
+
+            const tdAcertos = document.createElement('td');
+            const qtdAcertos = contarAcertos(jogo, ultimoConcurso.dezenas);
+            tdAcertos.textContent = qtdAcertos;
+
+            // verde para 11+ acertos
+            if (qtdAcertos >= 11) {
+              trAcerto.classList.add('acerto-alto');
+            }
+
+            trAcerto.appendChild(tdNumA);
+            trAcerto.appendChild(tdDezenasA);
+            trAcerto.appendChild(tdAcertos);
+            tbodyAcertos.appendChild(trAcerto);
+          });
+
+          // Frequência das dezenas (uma vez, fora do forEach)
+          const freq = calcularFrequencia(data.jogos);
+          const valores = Object.values(freq);
+          const minFreq = Math.min(...valores);
+          const maxFreq = Math.max(...valores);
+
+          Object.keys(freq)
+            .sort((a, b) => Number(a) - Number(b))
+            .forEach(dezena => {
+              const qtd = freq[dezena];
+              const trFreq = document.createElement('tr');
+
+              const tdDez = document.createElement('td');
+              tdDez.textContent = dezena;
+
+              const tdQtd = document.createElement('td');
+              tdQtd.textContent = qtd;
+              tdQtd.style.backgroundColor = corPorFrequencia(qtd, minFreq, maxFreq);
+              tdQtd.style.fontWeight = 'bold';
+
+              trFreq.appendChild(tdDez);
+              trFreq.appendChild(tdQtd);
+              tbodyFreq.appendChild(trFreq);
+            });
+        })
+        .catch(err => {
+          console.error(err);
+          alert('Erro ao gerar jogos');
+        });
+    });
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f3f4f6;
+      color: #333;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 30px auto;
+      padding: 0 15px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      margin: 0;
+      color: #2c3e50;
+    }
+
+    .subtitulo {
+      margin-top: 5px;
+      color: #555;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: #fff;
+      padding: 15px 20px;
+      border-radius: 8px;
+      box-shadow: 10 2px 6px rgba(0,0,0,0.08);
+      margin-bottom: 20px;
+    }
+
+    .form-jogos {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .form-jogos label {
+      text-align: center;
+      display: block;
+      margin-bottom: 8px;
+      font-weight: bold;
+    }
+
+    .linha-input {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .linha-input input[type="number"] {
+      width: 100px;
+      padding: 6px 8px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+    }
+
+    .linha-input button {
+      padding: 7px 15px;
+      border: none;
+      border-radius: 4px;
+      background: #4CAF50;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .linha-input button:hover {
+      background: #45a045;
+    }
+
+    .grid-tabelas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .grid-tabelas {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    h2 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      color: #2c3e50;
+      font-size: 1.1rem;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 5px;
+      font-size: 0.95rem;
+    }
+
+    thead {
+      background-color: #4CAF50;
+      color: #fff;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      border: 1px solid #ddd;
+      text-align: center;
+    }
+
+    tbody tr:nth-child(even) {
+      background-color: #f9f9f9;
+    }
+
+    tbody tr:hover {
+      background-color: #f1f1f1;
+    }
+
+    /* linha de acertos 11+ em verde */
+    tr.acerto-alto {
+      background-color: #c8e6c9;
+      font-weight: bold;
+      color: #1b5e20;
+      border: 2px solid #2e7d32;
+    }
+
+    #tabela-frequencia td:nth-child(2) {
+      text-align: center;
+    }
+
+    #tabela-frequencia tbody tr:nth-child(even) {
+      background-color: transparent;
+    }
+  </style>
+</body>

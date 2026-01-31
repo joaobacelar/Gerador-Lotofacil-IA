@@ -1,0 +1,30 @@
+<h1>Gerador Lotofácil com IA</h1>
+
+<form id="form-jogos">
+  <label for="qtde">Quantos jogos deseja gerar?</label>
+  <input type="number" id="qtde" name="qtde" value="5" min="1" required>
+  <button type="submit">Gerar Jogos</button>
+</form>
+
+<div id="resultado"></div>
+
+<script>
+  document.getElementById('form-jogos').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const qtde = document.getElementById('qtde').value;
+
+    fetch(`/gerar_jogos?qtde=${qtde}`)
+      .then(res => res.json())
+      .then(data => {
+        const resultado = document.getElementById('resultado');
+        resultado.innerHTML = '<h2>Jogos sugeridos:</h2>';
+        data.jogos.forEach((jogo, i) => {
+          const div = document.createElement('div');
+          div.className = 'jogo';
+          div.textContent = `${i + 1}: ${jogo.join('-')}`;
+          resultado.appendChild(div);
+        });
+      })
+      .catch(err => alert('Erro ao gerar jogos'));
+  });
+</script>
